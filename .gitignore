@@ -1,0 +1,5 @@
+Orihon.exe
+*.exe.old
+*.exe.new
+.claude/
+Orihon-github.zip

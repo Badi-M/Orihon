@@ -1,6 +1,6 @@
 # Orihon 折本
 
-Oyun temalı Japonca antrenmanı. Dersler, kelime savaşları, minigame'ler ve yazdırılabilir el yazısı ödevleri.
+Oyun temalı Japonca antrenmanı. Alfabe, Japonca talimatla origami, dersler, kelime savaşları, minigame'ler ve yazdırılabilir el yazısı ödevleri.
 Windows'ta tek dosyalık `Orihon.exe`, telefonda ve diğer cihazlarda GitHub Pages üzerinden çalışır.
 
 ## GitHub'a yükleme
@@ -12,7 +12,7 @@ Windows'ta tek dosyalık `Orihon.exe`, telefonda ve diğer cihazlarda GitHub Pag
 
 ## Güncelleme
 
-`docs/`, `app/` veya `build.ps1` dosyalarında `main` dalına gönderilen her değişiklik siteyi günceller ve yeni bir exe sürümü çıkarır. Exe açılışta sürümü denetler; **Ayarlar > Güncelle ve yeniden aç** ile kendini yeniler. İndirilen dosya GitHub'ın verdiği SHA-256 özetiyle doğrulanır.
+`docs/`, `app/` veya `build.ps1` dosyalarında `main` dalına gönderilen her değişiklik siteyi günceller ve yeni bir exe sürümü çıkarır. Exe açılışta (ve açıkken 3 saatte bir) sürümü denetler, yenisini kendiliğinden indirip kurar; yeniden açılınca yeni sürüm çalışır. Bu, Ayarlar sayfasından kapatılabilir. İndirilen dosya GitHub'ın verdiği SHA-256 özetiyle doğrulanır.
 
 ## İçerik ekleme
 

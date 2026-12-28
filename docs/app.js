@@ -40,16 +40,18 @@ for (const w of WORLDS) {
   w.nodes = [];
   w.lessons.forEach((l, i) => { w.nodes.push({ kind: 'lesson', i }); const n = i + 1, last = n === w.lessons.length;
     if (MINI[w.id] && (n === 1 || n === 3)) w.nodes.push({ kind: 'mini', g: n >> 1 });
-    if (last) w.nodes.push({ kind: 'boss', upto: n }); else if (w.kana ? n % 4 === 0 : n === 2) w.nodes.push({ kind: 'wild', upto: n }); });
+    if (last) w.nodes.push({ kind: 'boss', upto: n }); else if (w.kana ? [4, 8, 11, 15, 19].includes(n) : n === 2) w.nodes.push({ kind: 'wild', upto: n }); });
 }
 const W = Object.fromEntries(WORLDS.map(w => [w.id, w]));
+const HALF = W.kana.items.length / 2;   // ilk yarı hiragana, ikinci yarı katakana
 const ITEMS = {}, SENTS = {}; WORLDS.forEach(w => { w.items.forEach(i => ITEMS[i.id] = i); w.S.forEach(s => SENTS[s.id] = s); });
-const MATES = { start: { tpl: 'crane', name: 'オリヅル', tr: 'Kâğıt Turna', color: '#F4F7F8' } };
+initOrigami();
+const MATES = { kaymak: { tpl: 'parrot', name: 'カイマク', tr: 'Kaymak', color: '#F3F4EE', img: 'kaymak.png' }, aki: { tpl: 'parrot', name: 'アキ', tr: 'Aki', color: '#93AE34', img: 'aki.png' }, start: { tpl: 'crane', name: 'オリヅル', tr: 'Kâğıt Turna', color: '#F4F7F8' } };
 WORLDS.forEach(w => CREATURES[w.id].forEach(([tpl, name, tr], i) => MATES[w.id + i] = { tpl, name, tr, color: i ? w.colors[4] : Art.shade(w.colors[1], .25) }));
 
 /* ---------- kayıt ---------- */
 const APP = location.hostname === 'localhost' && /^4783\d$/.test(location.port);   // exe içinde miyiz?
-const fresh = () => ({ ts: 0, xp: 0, days: {}, streak: 0, last: '', it: {}, done: {}, team: { start: 0 }, mate: 'start', world: 'kana', best: 0, hw: '', mg: {}, set: { romaji: true, furi: true, sound: true, theme: '' } });
+const fresh = () => ({ ts: 0, xp: 0, days: {}, streak: 0, last: '', it: {}, done: {}, team: { kaymak: 0, aki: 0, start: 0 }, mate: 'kaymak', world: 'kana', best: 0, hw: '', mg: {}, ori: {}, set: { romaji: true, furi: true, sound: true, auto: true, theme: '' } });
 function clean(o) {   // içe aktarılan veriyi yalnızca bildiğimiz alanlara indir
   const s = fresh(); if (!o || typeof o !== 'object') return s;
   const n = v => Number.isFinite(v) && v >= 0 ? v : 0, dt = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
@@ -59,6 +61,7 @@ function clean(o) {   // içe aktarılan veriyi yalnızca bildiğimiz alanlara i
   for (const k in o.done || {}) if (W[k]) s.done[k] = Math.min(W[k].nodes.length, n(o.done[k]));
   for (const k in o.team || {}) if (MATES[k]) s.team[k] = n(o.team[k]);
   for (const k in o.mg || {}) if (MINI[k.slice(0, 3)]) s.mg[k] = n(o.mg[k]);
+  MODELS.forEach(m => { if (o.ori && o.ori[m.id]) s.ori[m.id] = 1; });
   if (o.mate in s.team) s.mate = o.mate; if (W[o.world]) s.world = o.world;
   for (const k in s.set) if (o.set && typeof o.set[k] === typeof s.set[k]) s.set[k] = o.set[k];
   return s;
@@ -74,7 +77,16 @@ function grade(id, ok) {
   const v = S.it[id] || { b: 0, d: day(), m: 0 };
   if (ok) { if (v.d <= day() || !S.it[id]) { v.b = Math.min(6, v.b + 1); v.d = day(GAP[v.b]); } }
   else { v.b = Math.max(0, v.b - 2); v.d = day(); v.m++; }
-  S.it[id] = v; save();
+  S.it[id] = v; save(); miss(ok);
+}
+// Yanlışlar birikince (üst üste 3 ya da dağınık 5) papağanlar tepki verir. Araya girmez, tıklamayı engellemez.
+let heat = 0, oopsN = Math.random() * 2 | 0;
+function miss(ok) { heat = ok ? Math.max(0, heat - .5) : heat + 1; if (heat >= 3) { heat = 0; oops(); } }
+function oops() {
+  $('.oops')?.remove(); const aki = oopsN++ % 2 === 0, img = (src, alt, cls = '') => h('img' + cls, { src, alt });
+  const pic = aki ? h('.pic', {}, img('aki-saskin.webp', 'Aki şaşkın')) : h('.pic.kay', {}, img('kaymak-yakin.jpg', 'Kaymak sana bakıyor'), img('kaymak-origami.png', '', '.paper'));
+  const e = h('.oops', { role: 'status' }, pic, h('p', {}, h('b', {}, aki ? 'Aki' : 'Kaymak'), pick(aki ? ['Bu ne hız? Bir nefes al, tekrar bak.', 'Başım döndü! Yavaş yavaş gidelim.'] : ['Yakından bakıyorum. Bir daha dene.', 'Şaşkınlıktan kâğıda döndüm! Acele etme.'])));
+  document.body.append(e); setTimeout(() => e.remove(), 6000);
 }
 const due = () => Object.keys(S.it).filter(k => S.it[k].d <= day()).sort((a, b) => S.it[a].b - S.it[b].b || S.it[b].m - S.it[a].m);
 function gain(xp) {
@@ -204,23 +216,36 @@ const app = $('#app'); let busy = null, tick = null;
 function show(...n) { clearInterval(tick); busy = null; app.replaceChildren(...n); window.scrollTo(0, 0); }
 function theme() { const dark = S.set.theme ? S.set.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.body.classList.toggle('noroma', !S.set.romaji); document.body.classList.toggle('nofuri', !S.set.furi); }
 const pri = w => document.documentElement.style.setProperty('--pri', w ? (document.documentElement.dataset.theme === 'dark' ? w.colors[2] : w.colors[3]) : '');
-const NAV = [['home', 'Harita'], ['review', 'Tekrar'], ['sprint', 'Hızlı tur'], ['team', 'Takım'], ['homework', 'Ödev'], ['test', 'Seviye denemesi'], ['grammar', 'Dilbilgisi'], ['settings', 'Ayarlar']];
+const NAV = [['home', 'Harita'], ['alphabet', 'Alfabe'], ['origami', 'Origami'], ['review', 'Çalış', [['review', 'Tekrar'], ['sprint', 'Hızlı tur'], ['homework', 'Ödev'], ['grammar', 'Dilbilgisi'], ['test', 'Seviye denemesi']]], ['team', 'Takım'], ['settings', 'Ayarlar']];
+const tabs = (list, cur, cb) => h('.tabs', { role: 'tablist' }, list.map(([id, n]) => h('button', { role: 'tab', 'aria-selected': String(id === cur), onclick: () => cb(id) }, n)));
 let page = 'home', update = null;
 function top_() {
-  const d = due().length, t = S.days[day()] || 0;
+  const d = due().length, t = S.days[day()] || 0, inside = sub => sub && sub.some(x => x[0] === page), open = NAV.find(x => inside(x[2]));
   $('#top').replaceChildren(h('button.logo', { onclick: () => go('home') }, h('img', { src: 'icon.svg', alt: '' }), 'Orihon'),
-    h('nav', { 'aria-label': 'Bölümler' }, NAV.map(([id, n]) => h('button', { 'aria-current': page === id ? 'page' : null, onclick: () => go(id) }, n, id === 'review' && d ? h('b', {}, String(d)) : null, id === 'settings' && update ? h('b', {}, 'yeni') : null))),
-    h('.stats', {}, h('div', {}, String(streak()), h('span', {}, ' gün seri')), h('div', {}, `${t}/${GOAL}`, h('span', {}, ' bugün'))));
+    h('nav', { 'aria-label': 'Bölümler' }, NAV.map(([id, n, sub]) => h('button', { 'aria-current': page === id || inside(sub) ? 'page' : null, onclick: () => go(id) }, n, id === 'review' && d ? h('b', {}, String(d)) : null, id === 'settings' && update ? h('b', {}, 'yeni') : null))),
+    h('.stats', {}, h('div', {}, String(streak()), h('span', {}, ' gün seri')), h('div', {}, `${t}/${GOAL}`, h('span', {}, ' bugün'))), open ? h('.subnav', {}, tabs(open[2], page, go)) : '');
 }
 const PAGES = {};
+PAGES.alphabet = () => PAGE_ALPHABET();
+PAGES.origami = () => PAGE_ORIGAMI();
+const photo = who => h('img.photo', { src: who + '.png', alt: who === 'aki' ? 'Aki' : 'Kaymak' });
+const mascot = (who, text) => h('.mascot', {}, photo(who), h('.bubble', {}, h('b', {}, who === 'aki' ? 'Aki' : 'Kaymak'), h('span', {}, text)));
+function greet() {
+  const d = due().length, t = S.days[day()] || 0, who = new Date().getDate() % 2 ? 'aki' : 'kaymak';
+  if (!Object.keys(S.it).length) return mascot('kaymak', 'Hoş geldin! Kana bilmiyorsan önce Alfabe sayfasına gel, harfleri sana ben anlatacağım.');
+  if (d > 9) return mascot(who, `${d} kelime tekrar bekliyor. Önce onları hatırlayalım mı?`);
+  if (t >= GOAL) return mascot('aki', 'Bugünkü hedef tamam! İstersen bir minigame oyna.');
+  return mascot(who, t ? `Hedefe ${GOAL - t} puan kaldı, az daha!` : 'Bugün hangi oyunda çalışıyoruz?');
+}
 function go(id) { page = id; theme(); pri(null); top_(); PAGES[id](); }
 
 PAGES.home = () => {
   const w = W[S.world], by = h('.byobu', { role: 'group', 'aria-label': 'Bölümler' }), box = h('.world');
   WORLDS.forEach(x => { const b = h('button.panel', { 'aria-pressed': String(x === w), 'aria-label': x.name, onclick: () => { S.world = x.id; save(); [...by.children].forEach(p => p.setAttribute('aria-pressed', String(p === b))); detail(x, box); } },
     raw(Art.scene(x, 200, 460)), raw(Art.creature(CREATURES[x.id][1][0], x.colors[4])), h('span.strip', { lang: 'ja' }, x.jp), h('span.nm', {}, x.name)); by.append(b); });
-  show(by, box); detail(w, box); const sel = $('.panel[aria-pressed=true]', by); by.scrollLeft = sel.offsetLeft - 60;
+  show(by, greet(), box); detail(w, box); const sel = $('.panel[aria-pressed=true]', by); by.scrollLeft = sel.offsetLeft - 60;
 };
+let worldTab = 'path';
 function detail(w, box) {
   pri(w); const done = S.done[w.id] || 0;
   const path = h('.path', {}, w.nodes.map((n, i) => {
@@ -231,7 +256,10 @@ function detail(w, box) {
   const dots = id => h('span.dots', { title: 'Hafızadaki gücü' }, [1, 3, 5].map(n => h('i' + ((S.it[id] || {}).b >= n ? '.on' : ''))));
   const words = w.kana ? h('.words', {}, [0, 1].map(k => h('.kchart', {}, w.items.filter(i => /[ァ-ヶ]/.test(i.w) === !!k).map(i => h('button', { onclick: () => say(i.k) }, h('span', { lang: 'ja' }, i.w), h('small', {}, i.t))))))
     : h('.words', {}, w.items.map(i => h('button.wrow', { onclick: () => say(i.k) }, jp(i), h('span', {}, i.t), dots(i.id))));
-  box.replaceChildren(h('div', {}, h('.head', {}, h('h1', {}, w.name), h('p.soft', {}, w.sub)), path, MINI[w.id] ? h('.minis', {}, MINI[w.id].map(([gl, n], i) => h('button.mini', { onclick: () => mini(w, i) }, h('span.jp', { lang: 'ja' }, gl), h('span', {}, n, h('small', {}, S.mg[w.id + i] ? `Rekor ${S.mg[w.id + i]}` : 'Minigame'))))) : null), words);
+  const minis = MINI[w.id] ? h('.minis', {}, MINI[w.id].map(([gl, n], i) => h('button.mini', { onclick: () => mini(w, i) }, h('span.jp', { lang: 'ja' }, gl), h('span', {}, n, h('small', {}, S.mg[w.id + i] ? `Rekor ${S.mg[w.id + i]}` : 'Minigame'))))) : null;
+  const tips = w.kana ? null : h('.gram', {}, w.tips.map(t => { const [a, b] = t.split('|'); return h('section', {}, h('h3', {}, a), h('p', {}, b)); }));
+  const parts = { path, words, minis, tips }, list = [['path', 'Yol'], ['words', w.kana ? 'Harfler' : 'Kelimeler'], ['minis', 'Minigame\'ler'], ['tips', 'Dilbilgisi']].filter(([k]) => parts[k]), cur = parts[worldTab] ? worldTab : 'path';
+  box.replaceChildren(h('.head', {}, h('h1', {}, w.name), h('p.soft', {}, w.sub)), tabs(list, cur, k => { worldTab = k; detail(w, box); }), parts[cur]);
 }
 
 const X = (msg) => h('button.x', { 'aria-label': 'Çık', onclick: () => go(msg || 'home') }, '✕');
@@ -255,7 +283,7 @@ function runner(queue, opt) {
       if (kind !== 'match') grade(data.id, ok); else if (ok) data.forEach(d => grade(d.id, true));
       pluck(ok ? SND.ok : SND.no); box.append(mark(ok));
       if (!ok && opt.retry && kind !== 'match' && !retried.has(data)) { retried.add(data); queue.push([kind, data, pool]); }
-      const b = GO(() => { i++; next(); }); foot.replaceChildren(h('.fb.' + (ok ? 'ok' : 'no'), { role: 'status' }, ok ? pick(['Doğru!', 'Harika!', 'Aynen öyle!']) : 'Olmadı. ', ok && kind !== 'gap' ? '' : ' ', ans && (!ok || kind === 'gap') ? ans : ''), b); b.focus({ preventScroll: true });
+      const b = GO(() => { i++; next(); }); foot.replaceChildren(photo(ok ? 'aki' : 'kaymak'), h('.fb.' + (ok ? 'ok' : 'no'), { role: 'status' }, ok ? pick(['Doğru!', 'Harika!', 'Aynen öyle!']) : 'Olmadı. ', ok && kind !== 'gap' ? '' : ' ', ans && (!ok || kind === 'gap') ? ans : ''), b); b.focus({ preventScroll: true });
     });
   };
   next();
@@ -282,6 +310,7 @@ function finish(w, node, xp, text, extra) {
   advance(w, node); gain(xp); S.team[S.mate] = (S.team[S.mate] || 0) + xp; save(); pluck(SND.win); top_();
   const n = w.nodes[node + 1], b = n ? h('button.btn.go', { onclick: () => play(w, node + 1) }, NEXT[n.kind]) : null;
   show(h('.lesson', {}, h('.arena', {}, raw(Art.scene(w, 820, 340)), h('.ally.idle', { style: 'left:50%;translate:-50%' }, extra || mateArt(S.mate))), h('.sheet', {}, h('h1', {}, `+${xp} puan`), h('p', { style: 'margin:8px 0 20px' }, text), h('.row', {}, b, h('button.btn.alt', { onclick: () => go('home') }, 'Haritaya dön')))));
+  $('.lesson .sheet').prepend(h('.cheer', {}, photo('kaymak'), photo('aki')));
   (b || app).focus({ preventScroll: true });
 }
 const mateArt = (id, back) => raw(Art.creature(MATES[id].tpl, MATES[id].color, '', back));
@@ -315,13 +344,13 @@ function battle(w, node) {
     });
   };
   const win = () => { const first = !(foeId in S.team); if (first) S.team[foeId] = 0; finish(w, node, (boss ? 30 : 15) + good, first ? `${F.name} (${F.tr}) takımına katıldı! Takım sayfasından yanına alabilirsin.` : `${F.name} yine yenildi.`, mateArt(foeId)); };
-  const lose = () => { gain(good); top_(); box.replaceChildren(h('h2', {}, `${A.name} yoruldu`), h('p', { style: 'margin:8px 0 18px' }, `${good} doğru yaptın. Kaçırdığın kelimeler Tekrar listene eklendi.`), h('.row', {}, h('button.btn.go', { onclick: () => battle(w, node) }, 'Tekrar dene'), h('button.btn.alt', { onclick: () => go('review') }, 'Önce tekrar yap'))); };
+  const lose = () => { oops(); gain(good); top_(); box.replaceChildren(h('h2', {}, `${A.name} yoruldu`), h('p', { style: 'margin:8px 0 18px' }, `${good} doğru yaptın. Kaçırdığın kelimeler Tekrar listene eklendi.`), h('.row', {}, h('button.btn.go', { onclick: () => battle(w, node) }, 'Tekrar dene'), h('button.btn.alt', { onclick: () => go('review') }, 'Önce tekrar yap'))); };
   turn();
 }
 
 /* ---------- tekrar, hızlı tur, deneme ---------- */
 const pageBox = (title, text, ...k) => show(h('.page', {}, h('h1', {}, title), h('p.soft', {}, text), ...k));
-const poolOf = it => it.kana ? W.kana.items.filter(x => /[ァ-ヶ]/.test(x.w) === /[ァ-ヶ]/.test(it.w)) : WORLDS.find(w => w.items.includes(it)).items;
+const poolOf = it => it.kana ? W.kana.items.filter(x => /[ァ-ヶ]/.test(x.w) === /[ァ-ヶ]/.test(it.w)) : (WORLDS.find(w => w.items.includes(it)) || ORI).items;
 const quiz = id => { if (SENTS[id]) return [pick(['gap', 'build']), SENTS[id], null]; const it = ITEMS[id], b = (S.it[id] || { b: 0 }).b, k = b < 2 ? pick(['read', 'pick']) : pick(['type', 'pick', canHear(it) ? 'listen' : 'type']); return [k, it, poolOf(it)]; };
 PAGES.review = () => {
   const d = due();
@@ -338,7 +367,7 @@ function sprint() {
   next();
 }
 PAGES.test = () => pageBox('Seviye denemesi', '26 soru: kana, kelime ve dilbilgisi. ISI\'nin resmî sınavı değildir; hangi alana yükleneceğini görmen için.', h('button.btn.go', { onclick: () => {
-  const kn = W.kana.items, P = 'read', words = WORLDS.filter(w => !w.kana), q = [...shuffle(kn.slice(0, 46)).slice(0, 5), ...shuffle(kn.slice(81, 127)).slice(0, 5)].map(i => ['read', i, poolOf(i)]);
+  const kn = W.kana.items, P = 'read', words = WORLDS.filter(w => !w.kana), q = [...shuffle(kn.slice(0, 46)).slice(0, 5), ...shuffle(kn.slice(HALF, HALF + 46)).slice(0, 5)].map(i => ['read', i, poolOf(i)]);
   shuffle(words).slice(0, 8).forEach((w, i) => q.push([i % 2 ? 'pick' : P, pick(w.items), w.items])); shuffle(words).slice(0, 8).forEach((w, i) => q.push([i < 5 ? 'gap' : 'build', pick(w.S), null]));
   runner(q, { back: 'test', end: ({ log }) => { const pc = f => { const l = log.filter(f); return Math.round(100 * l.filter(x => x[1]).length / l.length); }, k = pc(x => x[2].kana), v = pc(x => x[2].t && !x[2].kana), g = pc(x => x[2].toks); gain(20); top_();
     const [msg, to] = k < 80 ? ['Önce kanayı sağlamlaştır. Derste okuma hızın buna bağlı.', 'kana'] : v < 65 ? ['Kana tamam. Şimdi kelime zamanı: okul bölümünden başla.', 'isi'] : g < 65 ? ['Kelimelerin iyi. Parçacıklar ve cümle kurma için bölümlerdeki derslere yüklen.', 'mhs'] : ['Bu uygulamadaki temel içeriğe hâkimsin. Boss\'ları romaji ve furigana kapalıyken dene.', 'zel'];
@@ -346,7 +375,7 @@ PAGES.test = () => pageBox('Seviye denemesi', '26 soru: kana, kelime ve dilbilgi
 } }, 'Denemeye başla'));
 
 PAGES.team = () => pageBox('Takım', 'Savaşta yendiğin yaratıklar sana katılır. Yanına aldığın yaratık ders yaptıkça güçlenir.', h('.team', {}, Object.keys(MATES).map(id => { const m = MATES[id], has = id in S.team;
-  return h('button.mate' + (has ? '' : '.un'), { disabled: !has, 'aria-pressed': String(S.mate === id), onclick: () => { S.mate = id; save(); PAGES.team(); } }, mateArt(id), h('div', { lang: 'ja' }, has ? m.name : '？？？'), h('small', {}, has ? `${m.tr}, seviye ${mateLv(id)}` : WORLDS.find(w => id.startsWith(w.id)).name)); })));
+  return h('button.mate' + (has ? '' : '.un'), { disabled: !has, 'aria-pressed': String(S.mate === id), onclick: () => { S.mate = id; save(); PAGES.team(); } }, m.img ? photo(id) : mateArt(id), h('div', { lang: 'ja' }, has ? m.name : '？？？'), h('small', {}, has ? `${m.tr}, seviye ${mateLv(id)}` : WORLDS.find(w => id.startsWith(w.id)).name)); })));
 PAGES.grammar = () => pageBox('Dilbilgisi', 'Türkçe bilmen büyük avantaj: fiil sonda, ekler ismin arkasında. Japonca parçacıklar bizim hal ekleri gibi çalışır.', h('.gram', {}, WORLDS.filter(w => !w.kana).map(w => h('section', {}, h('h2', {}, w.name), w.tips.map(t => { const [a, b] = t.split('|'); return h('div', {}, h('h3', {}, a), h('p', {}, b)); })))));
 
 /* ---------- yazdırılabilir ödev ---------- */
@@ -358,7 +387,7 @@ function cells(ch, model) {   // 10 kare: 1 örnek, 3 soluk, 6 boş
   return s + '</svg>';
 }
 function hwList() {
-  const o = hwOpt.src, k = W.kana.items; if (o === 'hira') return k.slice(0, 81).map(i => [i.w, i.t]); if (o === 'kata') return k.slice(81).map(i => [i.w, i.t]);
+  const o = hwOpt.src, k = W.kana.items; if (o === 'hira') return k.slice(0, HALF).map(i => [i.w, i.t]); if (o === 'kata') return k.slice(HALF).map(i => [i.w, i.t]);
   const its = o === 'weak' ? Object.keys(S.it).filter(x => ITEMS[x]).sort((a, b) => S.it[b].m - S.it[a].m || S.it[a].b - S.it[b].b).map(x => ITEMS[x]) : W[o].items, seen = new Set(), out = [];
   its.forEach(it => { if (it.kana) return out.push([it.w, it.t]); [...it.w].filter(hasKanji).forEach(c => { if (!seen.has(c)) { seen.add(c); out.push([c, `${it.w}（${Kana.toHira(it.k)}） ${it.t}`]); } }); }); return out;
 }
@@ -387,18 +416,26 @@ PAGES.settings = () => {
   const file = h('input', { type: 'file', accept: '.json', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (!o || !o.it) throw 0; if (confirm('Buradaki ilerlemenin yerine dosyadaki ilerleme gelecek. Devam edilsin mi?')) { S = clean(o); save(); go('settings'); } } catch { alert('Bu dosya bir Orihon yedeği değil.'); } } });
   const exp = () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })), download: `orihon-yedek-${day()}.json` }); a.click(); };
   const up = h('.form');
-  show(h('.page', {}, h('h1', { style: 'margin-bottom:18px' }, 'Ayarlar'), h('.form', {}, chk('romaji', 'Romaji göster'), chk('furi', 'Kanji üstünde furigana göster'), chk('sound', 'Efekt sesleri'), h('label', {}, 'Kâğıt', th),
+  show(h('.page', {}, h('h1', { style: 'margin-bottom:18px' }, 'Ayarlar'), h('.form', {}, chk('romaji', 'Romaji göster'), chk('furi', 'Kanji üstünde furigana göster'), chk('sound', 'Efekt sesleri'), APP && chk('auto', 'Yeni sürümü kendiliğinden indir'), h('label', {}, 'Kâğıt', th),
     h('p.soft', {}, voice ? 'Japonca ses: ' + voice.name : 'Bu bilgisayarda Japonca ses bulunamadı, dinleme soruları kapalı. Windows Ayarlar > Zaman ve dil > Konuşma > Ses ekle bölümünden Japonca ekleyebilirsin.')), up,
     h('.form', {}, h('p', {}, 'İlerlemen bu cihazda durur. Exe ile web sürümü arasında taşımak için yedek dosyasını kullan.'), h('.row', {}, h('button.btn.alt', { onclick: exp }, 'Yedeği indir'), h('button.btn.alt', { onclick: () => file.click() }, 'Yedekten yükle'), file))));
   if (!APP) return up.append(h('p', {}, 'Web sürümündesin; her açılışta GitHub\'daki en son hâli yüklenir.'));
   const st = h('p', { role: 'status' }), act = h('.row');
   const drawUp = () => { act.replaceChildren(h('button.btn.alt', { onclick: check }, 'Güncelleme denetle')); if (update) { st.textContent = `Yeni sürüm hazır: ${update}`; act.replaceChildren(h('button.btn', { onclick: async e => { e.target.disabled = true; st.textContent = 'İndiriliyor…'; const r = await api('update', {}).catch(() => ({ error: 'Uygulamaya ulaşılamadı.' })); if (r.error) { st.textContent = r.error; e.target.disabled = false; return; } st.textContent = 'Güncellendi, yeniden açılıyor…'; api('restart', {}).catch(() => { }); } }, 'Güncelle ve yeniden aç')); } };
-  const check = async () => { st.textContent = 'GitHub\'a bakılıyor…'; await checkUpdate(); if (!update) st.textContent = lastCheck; drawUp(); };
+  const check = async () => { st.textContent = 'GitHub\'a bakılıyor…'; await checkUpdate(); if (!update) st.textContent = ready ? `Sürüm ${ready} indirildi, yeniden açınca devreye girecek.` : lastCheck; drawUp(); };
   const repo = h('input', { type: 'text', placeholder: 'kullanici/repo', value: (info && info.repo) || '', 'aria-label': 'GitHub deposu', onchange: async e => { const r = await api('repo', { repo: e.target.value.trim() }); if (r.error) st.textContent = r.error; else { info = r; update = null; check(); } } });
   up.append(h('label', {}, 'Sürüm', h('span', {}, info ? info.version : '…')), h('label', {}, 'GitHub deposu', repo), act, st); drawUp();
 };
 let lastCheck = '';
-async function checkUpdate() { const r = await api('check').catch(() => ({ error: 'Uygulamaya ulaşılamadı.' })); update = r.newer ? r.latest : null; lastCheck = r.error || 'En son sürümü kullanıyorsun.'; top_(); }
+let ready = null;   // indirilmiş, yeniden açılınca devreye girecek sürüm
+async function checkUpdate() {
+  const r = await api('check').catch(() => ({ error: 'Uygulamaya ulaşılamadı.' })); ready = r.ready || null; update = r.newer && r.latest !== ready ? r.latest : null; lastCheck = r.error || 'En son sürümü kullanıyorsun.';
+  if (update && S.set.auto) { const u = await api('update', {}).catch(() => ({ error: 1 })); if (!u.error) { ready = update; update = null; } }
+  if (ready) toast(); top_();
+}
+function toast() {
+  $('.toast')?.remove(); const t = h('.toast', { role: 'status' }, mascot('aki', `Yeni sürüm (${ready}) indirildi. Uygulamayı yeniden açınca hazır.`), h('.row', {}, h('button.btn', { onclick: () => api('restart', {}).catch(() => { }) }, 'Şimdi yeniden aç'), h('button.btn.alt', { onclick: () => t.remove() }, 'Sonra'))); document.body.append(t);
+}
 
 /* ---------- klavye ve açılış ---------- */
 document.addEventListener('keydown', e => {
@@ -407,9 +444,15 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target === document.body) { const b = $('.go'); if (b) { b.click(); e.preventDefault(); } }
 });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+// Monitöre göre oranla: büyük ekranda her şey birlikte büyür. Telefonda kendi düzeni kullanılır.
+function fit() {
+  const st = document.documentElement.style, big = innerWidth > 900, z = big ? clamp(Math.min(innerWidth / 1360, innerHeight / 840), .8, 2.6) : 1;
+  st.setProperty('--z', z.toFixed(3)); if (big) { st.setProperty('--vh', innerHeight / 100 / z + 'px'); st.setProperty('--vw', innerWidth / 100 / z + 'px'); } else { st.removeProperty('--vh'); st.removeProperty('--vw'); }
+}
+addEventListener('resize', fit); fit();
 go(Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'home');
 if (APP) {
   api('save').then(o => { if (o && o.ts > S.ts) { S = clean(o); if (page === 'home') go('home'); } }).catch(() => { });
-  api('info').then(r => { info = r; if (r.repo) setTimeout(checkUpdate, 1500); }).catch(() => { });
+  api('info').then(r => { info = r; if (r.repo) { setTimeout(checkUpdate, 1500); setInterval(checkUpdate, 3 * 3600e3); } }).catch(() => { });
   setInterval(() => fetch('/api/ping').catch(() => { }), 20000);
 } else if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

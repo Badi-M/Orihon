@@ -60,7 +60,7 @@ const hearts = n => '●'.repeat(Math.max(0, n));
 
 /* ---------- Monster Hunter Stories ---------- */
 function eggs(g) {
-  const its = shuffle(g.items).slice(0, 6), cards = shuffle(its.flatMap(it => [[it, 1], [it, 0]])), mom = g.act('.sleep', 'right:12%;bottom:4%;width:26vh', beast(g.w)); let open = null, noise = 0, left = its.length, lock = false;
+  const its = shuffle(g.items).slice(0, 6), cards = shuffle(its.flatMap(it => [[it, 1], [it, 0]])), mom = g.act('.sleep', 'right:12%;bottom:4%;width:calc(var(--vh)*26)', beast(g.w)); let open = null, noise = 0, left = its.length, lock = false;
   const bar = h('i'), up = () => { bar.style.transform = `scaleX(${noise / 8})`; g.score(`${its.length - left}/${its.length} yumurta`); }; up();
   const grid = h('.eggs', {}, cards.map(([it, j]) => { const b = h('button.egg', { 'aria-label': 'Yumurta', onclick: () => {
     if (lock || b === (open && open.b) || b.disabled) return; b.classList.add('open'); if (j) say(it.k); if (!open) { open = { b, it }; return; }
@@ -74,7 +74,7 @@ function trio(g) {
   const T = { 力: ['力{ちから}', 'Güç'], 技: ['技{わざ}', 'Teknik'], 速: ['速{はや}さ', 'Hız'] }, BEAT = { 力: '速', 技: '力', 速: '技' };   // anahtar neye yenilir
   const H = [['力', '大{おお}きい 石{いし} を 投{な}げます', 'Büyük bir taş fırlatacak.'], ['力', '強{つよ}く 押{お}します', 'Kuvvetle itecek.'], ['力', '木{き} を 倒{たお}します', 'Ağacı devirecek.'], ['速', '速{はや}く 走{はし}ります', 'Hızla koşacak.'], ['速', 'すぐ 来{き}ます', 'Hemen gelecek.'], ['速', '急{いそ}いで 飛{と}びます', 'Acele ile uçacak.'],
     ['技', '静{しず}かに 待{ま}ちます', 'Sessizce bekleyecek.'], ['技', 'あなた を よく 見{み}て います', 'Seni dikkatle izliyor.'], ['技', '上手{じょうず}に 逃{に}げます', 'Ustaca kaçınacak.']];
-  const me = g.act('.idle.flip', 'left:9%;bottom:4%;width:21vh', mateArt(S.mate)), foe = g.act('.idle', 'right:8%;bottom:4%;width:26vh', beast(g.w)); let a = 3, f = 5, pts = 0, deck = [];
+  const me = g.act('.idle.flip', 'left:9%;bottom:4%;width:calc(var(--vh)*21)', mateArt(S.mate)), foe = g.act('.idle', 'right:8%;bottom:4%;width:calc(var(--vh)*26)', beast(g.w)); let a = 3, f = 5, pts = 0, deck = [];
   const turn = () => {
     g.score(`Sen ${hearts(a)}   Rakip ${hearts(f)}`); if (!f) { foe.classList.add('fall'); return g.end(pts + a * 2, 'Kapışmayı kazandın!'); } if (!a) { me.classList.add('fall'); return g.end(pts, 'Bu sefer olmadı.'); }
     if (!deck.length) deck = shuffle(H); const [k, s, tr] = deck.pop();
@@ -93,12 +93,12 @@ function grass(g) {
   const draw = () => { cells.forEach((c, i) => { const s = slots.get(i); c.replaceChildren(...(i === y * C + x ? [mateArt(S.mate)] : s ? [h('span.jp', { lang: 'ja' }, raw(jpHTML(s)))] : [])); }); g.score(`${pts}/8   ${hearts(life)}`); };
   const deal = () => { if (pts >= 8) return g.end(pts + life * 3, 'Çimeni baştan sona taradın!'); target = g.next(); const w4 = shuffle([target, ...others(target, g.items, 'k')]), free = shuffle([...cells.keys()].filter(i => Math.abs(i % C - x) + Math.abs((i / C | 0) - y) > 1)); slots = new Map(w4.map((s, i) => [free[i], s])); ask.textContent = 'Bul: ' + target.t; busyT = false; draw(); };
   const move = (dx, dy) => { if (busyT) return; const nx = clamp(x + dx, 0, C - 1), ny = clamp(y + dy, 0, R - 1), s = slots.get(ny * C + nx); x = nx; y = ny; draw(); if (!s) return; busyT = true; const ok = s === target; grade(target.id, ok); pluck(ok ? SND.ok : SND.no); say(s.k);
-    if (ok) { pts++; ask.textContent = `${target.w} = ${target.t}`; g.after(500, deal); } else { life--; const f = g.act('.idle', 'right:20%;bottom:4%;width:22vh', beast(g.w, 0)); ask.textContent = `O ${s.t} idi. Doğrusu: ${target.w} (${Kana.toHira(target.k)})`; setTimeout(() => f.remove(), 1500); draw(); g.after(1600, () => life ? deal() : g.end(pts, 'Vahşi yaratıklar seni kaçırdı.')); } };
+    if (ok) { pts++; ask.textContent = `${target.w} = ${target.t}`; g.after(500, deal); } else { life--; const f = g.act('.idle', 'right:20%;bottom:4%;width:calc(var(--vh)*22)', beast(g.w, 0)); ask.textContent = `O ${s.t} idi. Doğrusu: ${target.w} (${Kana.toHira(target.k)})`; setTimeout(() => f.remove(), 1500); draw(); g.after(1600, () => life ? deal() : g.end(pts, 'Vahşi yaratıklar seni kaçırdı.')); } };
   g.keys(e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); move(...d); } });
   g.box.append(ask, grid); deal();
 }
 function ball(g) {
-  let n = 0, got = 0; const foe = g.act('.idle', 'left:50%;translate:-50%;bottom:6%;width:24vh', beast(g.w, 0)), ring = g.act('.ring', 'left:50%;bottom:calc(6% + 2vh);width:20vh;height:20vh;translate:-50%');
+  let n = 0, got = 0; const foe = g.act('.idle', 'left:50%;translate:-50%;bottom:6%;width:calc(var(--vh)*24)', beast(g.w, 0)), ring = g.act('.ring', 'left:50%;bottom:calc(6% + calc(var(--vh)*2));width:calc(var(--vh)*20);height:calc(var(--vh)*20);translate:-50%');
   const round = () => { g.score(`${got} yakalama, ${5 - n} top`); ring.style.opacity = 0; foe.style.opacity = 1; if (n === 5) return g.end(got * 4, got > 2 ? 'Usta işi atışlar!' : 'Yaratıkların çoğu kaçtı.');
     g.ask(ok => { const lim = ok ? .5 : .26; let s = 1, done = false; ring.style.opacity = 1; ring.style.setProperty('--lim', lim * 100 + '%'); const b = h('button.btn.go', {}, 'Topu at'); g.box.replaceChildren(h('p', { style: 'margin-bottom:14px' }, ok ? 'Doğru! Halka genişledi. Dış halka içtekinin içine girince at.' : 'Yanlış, halka küçük kaldı. Dış halka içtekine girince at.'), b); b.focus({ preventScroll: true });
       g.loop(dt => { if (done) return false; s -= dt * .75; if (s < .06) s = 1; ring.style.setProperty('--s', s * 100 + '%'); });
@@ -136,7 +136,7 @@ function forge(g) {
 }
 const TREE = '<svg viewBox="0 0 100 130"><polygon points="44,128 56,128 54,84 46,84" fill="#6b4a2b"/><polygon points="50,2 82,46 50,50" fill="#3f7f58"/><polygon points="50,2 18,46 50,50" fill="#5aa074"/><polygon points="50,28 92,90 50,94" fill="#2f6a48"/><polygon points="50,28 8,90 50,94" fill="#4a8d64"/></svg>';
 function wood(g) {
-  let n = 0, logs = 0, hp = 6, tree; const plant = () => { hp = 6; tree = g.act('', 'left:50%;translate:-50%;bottom:4%;width:24vh', raw(TREE)); }; plant();
+  let n = 0, logs = 0, hp = 6, tree; const plant = () => { hp = 6; tree = g.act('', 'left:50%;translate:-50%;bottom:4%;width:calc(var(--vh)*24)', raw(TREE)); }; plant();
   const round = () => { g.score(`${logs} odun, ${8 - n} vuruş`); if (n === 8) return g.end(logs * 2, 'Sırt çantan odunla doldu.'); n++;
     g.ask(ok => g.aim('Vur', ok ? 2.6 : 4, ok ? .34 : .18, d => { const z = ok ? .34 : .18, dmg = (ok ? 3 : 1) + (d < z ? 3 : 0); hp -= dmg; tree.classList.remove('hit'); void tree.offsetWidth; tree.classList.add('hit'); g.pop((d < z ? 'Tam isabet! ' : '') + '-' + dmg); pluck(d < z ? SND.crit : [160]); const t = tree; if (hp <= 0) { logs += 3; g.after(300, () => { t.classList.add('fall'); g.after(700, () => { t.remove(); plant(); }); }); } g.after(1100, round); })); }; round();
 }
@@ -144,7 +144,7 @@ function wood(g) {
 /* ---------- Enshrouded ---------- */
 const FLAME = '<svg viewBox="0 0 100 120"><polygon points="50,4 76,52 84,84 50,116" fill="#f26b2e"/><polygon points="50,4 28,46 16,82 50,116" fill="#ff9a3c"/><polygon points="50,44 66,82 50,112 34,82" fill="#ffe08a"/></svg>';
 function flame(g) {
-  const fire = g.act('.idle', 'left:5%;bottom:6%;width:15vh', raw(FLAME)), inp = h('input.inp', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Okunuşu yaz' }), note = h('p.soft', { style: 'margin-top:12px' }, 'Romaji yaz, kana\'ya döner. Kelime tamamlanınca sis kendiliğinden dağılır.'); let life = 3, pts = 0, wait = 0, lane = 0, spawned = 0; const fogs = [];
+  const fire = g.act('.idle', 'left:5%;bottom:6%;width:calc(var(--vh)*15)', raw(FLAME)), inp = h('input.inp', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Okunuşu yaz' }), note = h('p.soft', { style: 'margin-top:12px' }, 'Romaji yaz, kana\'ya döner. Kelime tamamlanınca sis kendiliğinden dağılır.'); let life = 3, pts = 0, wait = 0, lane = 0, spawned = 0; const fogs = [];
   const check = () => { const v = Kana.romajiToHira(inp.value, true); if (v !== inp.value) inp.value = v; const f = fogs.find(f => inp.value.trim() === f.it.w || Kana.same(inp.value, f.it.k)); if (!f) return; inp.value = ''; fogs.splice(fogs.indexOf(f), 1); f.e.classList.add('gone'); setTimeout(() => f.e.remove(), 350); pts++; grade(f.it.id, true); pluck(SND.ok); say(f.it.k); };
   inp.addEventListener('input', e => e.isComposing || check()); inp.addEventListener('compositionend', check); g.box.append(inp, note); inp.focus({ preventScroll: true });
   g.loop(dt => { wait -= dt; if (wait < 0 && fogs.length < 3 && spawned < 12) { const it = g.items.filter(i => !fogs.some(f => f.it === i))[Math.random() * (g.items.length - fogs.length) | 0]; spawned++; lane = (lane + 1) % 3; const e = g.act('.fog', `top:${8 + lane * 29}%`, h('span', {}, h('b', { lang: 'ja' }, it.w), ' ', it.t)); fogs.push({ it, e, x: 84 }); wait = Math.max(3, 6 - spawned * .25); }
@@ -175,7 +175,7 @@ function fuse(g) {
     g.box.replaceChildren(list, h('.bank', {}, bs), info); }; g.score('0/8 tahta, hata 0/5'); deal();
 }
 function climb(g) {
-  g.act('.wall', ''); const me = g.act('.flip', 'left:44%;bottom:0;width:15vh', mateArt(S.mate)), wheel = g.act('.wheel', 'left:64%;top:12%'); let m = 0, st = 100, streakN = 0;
+  g.act('.wall', ''); const me = g.act('.flip', 'left:44%;bottom:0;width:calc(var(--vh)*15)', mateArt(S.mate)), wheel = g.act('.wheel', 'left:64%;top:12%'); let m = 0, st = 100, streakN = 0;
   g.loop(dt => { st -= dt * 5.5; wheel.style.setProperty('--p', clamp(st, 0, 100) + '%'); me.style.bottom = m * .62 + '%'; g.score(`${m} m / 100 m`); if (st <= 0) { me.classList.add('fall'); g.end(Math.floor(m / 10), `${m} metrede dayanıklılığın bitti.`); return false; } if (m >= 100) { g.end(10 + Math.round(st / 10), 'Zirvedesin!'); return false; } });
   const nx = () => g.ask(ok => { if (ok) { streakN++; m = Math.min(100, m + 9 + (streakN > 2 ? 4 : 0)); st = Math.min(100, st + 17); g.pop('+' + (streakN > 2 ? 13 : 9) + ' m', 50); } else { streakN = 0; m = Math.max(0, m - 6); st -= 8; g.pop('Kaydın', 50); } nx(); }); nx();
 }
@@ -187,7 +187,7 @@ function bowling(g) {
     g.ask(ok => g.aim('Bırak', ok ? 1.9 : 3.6, ok ? .3 : .16, (d, x) => { const b = g.act('.bowl', `--x:${x * 14}%`); g.after(620, () => { b.remove(); const down = d < (ok ? .15 : .08) ? pins : shuffle(pins).filter(p => Math.abs(p.px - x) < .75 * (1 - d * .5) && Math.random() < .95 - d * .5); down.forEach(p => p.classList.add('down')); const k = down.length; pts += k === 10 ? 15 : k; g.pop(k === 10 ? 'Strike!' : k ? `${k} lobut` : 'Oluk', 42); pluck(k > 6 ? SND.crit : k ? SND.ok : SND.no); g.after(1200, round); }); })); }; round();
 }
 function tennis(g) {
-  g.act('.net', ''); g.act('.idle.flip', 'left:5%;bottom:4%;width:19vh', mateArt(S.mate)); g.act('.idle', 'right:5%;bottom:4%;width:19vh', beast(g.w, 0)); const b = g.act('.tball', ''); let life = 3, r = 0, best = 0, T = 7, id = 0;
+  g.act('.net', ''); g.act('.idle.flip', 'left:5%;bottom:4%;width:calc(var(--vh)*19)', mateArt(S.mate)); g.act('.idle', 'right:5%;bottom:4%;width:calc(var(--vh)*19)', beast(g.w, 0)); const b = g.act('.tball', ''); let life = 3, r = 0, best = 0, T = 7, id = 0;
   const pos = (x, y) => { b.style.left = x + '%'; b.style.bottom = y + '%'; };
   const serve = () => { const me = ++id, it = g.next(); let t = 0, back = false; g.score(`Ralli ${r}, ${hearts(life)}`); g.box.replaceChildren();
     const miss = () => { id++; best = Math.max(best, r); r = 0; T = 7; life--; grade(it.id, false); pluck(SND.no); g.pop('Sayı rakibin', 20); [...g.box.querySelectorAll('.opt')].forEach(o => o.disabled = true); g.box.append(h('.foot', {}, h('.fb.no', {}, answerOf(it)))); g.after(1700, () => life ? serve() : g.end(best * 2, `En uzun rallin ${best} vuruş.`)); };
@@ -206,7 +206,7 @@ function work(g) {
     q.forEach((p, i) => { p.x += clamp(76 - i * 21 - p.x, -60 * dt, 34 * dt); p.e.style.left = p.x + '%'; }); g.score(`${pts} iş, ${Math.max(0, Math.ceil(time))} sn`); if (time <= 0) { g.end(pts, `Vardiya bitti: ${pts} iş dağıtıldı.`); return false; } });
 }
 function sphere(g) {
-  let n = 0, got = 0; const round = () => { g.score(`${got} yakalama, ${3 - n} kaldı`); if (n === 3) return g.end(got * 6, got === 3 ? 'Üs kalabalıklaştı!' : `${got} yeni işçi.`); n++; let ch = 10, wrong = 0; const foe = g.act('.idle', 'left:50%;translate:-50%;bottom:5%;width:24vh', raw(Art.creature(pick(['fox', 'rabbit', 'dragon', 'frog', 'turtle']), Art.shade(pick(g.w.colors), .25))));
+  let n = 0, got = 0; const round = () => { g.score(`${got} yakalama, ${3 - n} kaldı`); if (n === 3) return g.end(got * 6, got === 3 ? 'Üs kalabalıklaştı!' : `${got} yeni işçi.`); n++; let ch = 10, wrong = 0; const foe = g.act('.idle', 'left:50%;translate:-50%;bottom:5%;width:calc(var(--vh)*24)', raw(Art.creature(pick(['fox', 'rabbit', 'dragon', 'frog', 'turtle']), Art.shade(pick(g.w.colors), .25))));
     const toss = () => { g.box.replaceChildren(h('p', {}, 'Küre sallanıyor…')); const o = g.act('.orb.throw', 'left:50%'); g.after(560, () => { foe.style.opacity = 0; o.classList.replace('throw', 'wob'); g.after(1300, () => { const ok = Math.random() * 100 < ch; o.remove(); if (ok) got++; else foe.style.opacity = 1; g.pop(ok ? 'Yakaladın!' : 'Kaçtı!', 42); pluck(ok ? SND.crit : SND.no); g.after(900, () => { foe.remove(); round(); }); }); }); };
     const choose = () => { g.box.replaceChildren(h('.ask', {}, 'Yakalama şansı'), h('.row', { style: 'margin-bottom:18px' }, h('.q', { style: 'margin:0' }, '%' + ch), h('.prog', {}, h('i', { style: `transform:scaleX(${ch / 100})` }))), h('.row', {}, h('button.btn.go', { onclick: more }, ch < 95 ? 'Şansı artır' : 'Hazır, at'), h('button.btn.alt', { onclick: toss }, 'Küreyi şimdi at'), h('span.soft', {}, wrong ? 'Dikkat: bir yanlış daha yaparsan kaçar.' : 'İki yanlışta kaçar.'))); $('.go', g.box).focus({ preventScroll: true }); };
     const more = () => ch >= 95 ? toss() : g.ask(ok => { if (ok) ch = Math.min(95, ch + 20); else if (++wrong === 2) { g.pop('Kaçtı!', 42); foe.classList.add('fall'); return g.after(900, () => { foe.remove(); round(); }); } choose(); }); choose(); }; round();

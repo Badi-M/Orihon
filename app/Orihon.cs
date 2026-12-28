@@ -26,6 +26,7 @@ static class Orihon
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 20000000 };
     static readonly object SaveLock = new object(), UpdateLock = new object();
     static HttpListener http; static int port; static Process browser; static DateTime ping = DateTime.UtcNow;
+    static string ready;   // diske yerleştirilmiş, yeniden açılınca çalışacak sürüm
 
     static string Version { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
     static string Repo
@@ -82,7 +83,7 @@ static class Orihon
             {
                 if (string.IsNullOrEmpty(root) || !File.Exists(Path.Combine(root, rel))) continue;
                 browser = Process.Start(new ProcessStartInfo(Path.Combine(root, rel),
-                    "--app=" + url + " --user-data-dir=\"" + Path.Combine(Data, "pencere") + "\" --no-first-run --no-default-browser-check --disable-background-mode --disable-sync --window-size=1320,900") { UseShellExecute = false });
+                    "--app=" + url + " --user-data-dir=\"" + Path.Combine(Data, "pencere") + "\" --no-first-run --no-default-browser-check --disable-background-mode --disable-sync --start-maximized") { UseShellExecute = false });
                 return browser != null;
             }
         Process.Start(url); return false;
@@ -102,7 +103,7 @@ static class Orihon
         }
     }
 
-    static readonly Dictionary<string, string> Types = new Dictionary<string, string> { { ".html", "text/html" }, { ".css", "text/css" }, { ".js", "text/javascript" }, { ".svg", "image/svg+xml" }, { ".json", "application/json" } };
+    static readonly Dictionary<string, string> Types = new Dictionary<string, string> { { ".html", "text/html" }, { ".css", "text/css" }, { ".js", "text/javascript" }, { ".svg", "image/svg+xml" }, { ".json", "application/json" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".webp", "image/webp" } };
 
     static void Handle(HttpListenerContext c)
     {
@@ -177,7 +178,7 @@ static class Orihon
         using (var w = Client()) rel = (Dictionary<string, object>)Json.DeserializeObject(w.DownloadString(Api + "repos/" + Repo + "/releases/latest"));
         string tag = Convert.ToString(rel["tag_name"]).TrimStart('v'); Version latest;
         if (!System.Version.TryParse(tag, out latest)) throw new Exception("Son sürümün etiketi okunamadı: " + tag);
-        var res = new Dictionary<string, object> { { "latest", tag }, { "newer", latest > new Version(Version) } };
+        var res = new Dictionary<string, object> { { "latest", tag }, { "newer", latest > new Version(Version) }, { "ready", ready } };
         foreach (object o in (object[])rel["assets"])
         {
             var a = (Dictionary<string, object>)o;
@@ -191,6 +192,7 @@ static class Orihon
     {
         var rel = Latest();
         if (!(bool)rel["newer"]) throw new Exception("Zaten son sürümdesin.");
+        if (ready == (string)rel["latest"]) return;
         string url = rel.ContainsKey("url") ? Convert.ToString(rel["url"]) : "", digest = rel.ContainsKey("digest") ? Convert.ToString(rel["digest"]) : "";
         if (!url.StartsWith(Dl + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase)) throw new Exception("Sürümde Orihon.exe bulunamadı.");
         byte[] b; using (var w = Client()) b = w.DownloadData(url);
@@ -198,9 +200,12 @@ static class Orihon
         if (hash != digest) throw new Exception("İndirilen dosya doğrulanamadı, güncelleme yapılmadı.");
         try
         {
-            File.WriteAllBytes(Exe + ".new", b); File.Delete(Exe + ".old");
+            File.WriteAllBytes(Exe + ".new", b);
+            if (ready != null) { File.Delete(Exe); File.Move(Exe + ".new", Exe); ready = (string)rel["latest"]; return; }   // çalışan kopya zaten .old
+            File.Delete(Exe + ".old");
             File.Move(Exe, Exe + ".old");   // çalışan exe silinemez ama yeniden adlandırılabilir
             try { File.Move(Exe + ".new", Exe); } catch (Exception) { File.Move(Exe + ".old", Exe); throw; }
+            ready = (string)rel["latest"];
         }
         catch (UnauthorizedAccessException) { throw new Exception("Exe'nin bulunduğu klasöre yazılamıyor. Exe'yi Belgeler gibi bir klasöre taşı."); }
     }
