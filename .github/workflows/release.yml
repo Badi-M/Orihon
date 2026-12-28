@@ -1,0 +1,23 @@
+# main'e her gönderimde exe'yi derler ve yeni sürüm olarak yayımlar. Masaüstü uygulaması bunu görüp kendini günceller.
+name: Exe yayımla
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'app/**', 'build.ps1', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle
+        shell: pwsh
+        run: ./build.ps1 -Version "1.0.$env:GITHUB_RUN_NUMBER" -Repo $env:GITHUB_REPOSITORY
+      - name: Yayımla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.$env:GITHUB_RUN_NUMBER" Orihon.exe --target $env:GITHUB_SHA --title "Orihon 1.0.$env:GITHUB_RUN_NUMBER" --generate-notes
